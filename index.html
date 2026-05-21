@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>SAITEA · Sistema de Apoio à Inclusão de Estudantes com TEA</title>
+    <!-- Font Awesome & Google Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js for reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #f4f8fe;
+            color: #1A2C3E;
+        }
+        /* App container */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        /* login overlay */
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 43, 59, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        .login-card {
+            background: white;
+            max-width: 400px;
+            width: 90%;
+            padding: 2rem;
+            border-radius: 2rem;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        /* header & nav */
+        .main-header {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1rem 2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .logo h1 { font-size: 1.8rem; font-weight: 800; background: linear-gradient(135deg,#0B3B5F,#2C6E9E); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .user-info { display: flex; align-items: center; gap: 1rem; }
+        .btn-icon { background: #eef2f8; border: none; border-radius: 2rem; padding: 0.5rem 1rem; cursor: pointer; font-weight: 500; transition: 0.2s; }
+        .btn-primary { background: #1E6F9F; color: white; border: none; padding: 0.6rem 1.4rem; border-radius: 2rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn-outline { background: transparent; border: 1px solid #1E6F9F; color: #1E6F9F; padding: 0.5rem 1.2rem; border-radius: 2rem; cursor: pointer; }
+        .btn-danger { background: #e07c4c; color: white; border: none; }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .card {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.03);
+            border: 1px solid #e2edf7;
+        }
+        .student-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .student-item {
+            background: #F8FBFE;
+            border-radius: 1rem;
+            padding: 0.8rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .student-item.selected {
+            background: #e2eff9;
+            border-left: 4px solid #1E6F9F;
+        }
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin: 1.5rem 0 1rem;
+            border-bottom: 1px solid #cde0ef;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            font-weight: 600;
+            color: #2c5a7a;
+            cursor: pointer;
+            border-radius: 2rem 2rem 0 0;
+        }
+        .tab-btn.active {
+            background: white;
+            color: #1E6F9F;
+            border-bottom: 2px solid #1E6F9F;
+        }
+        .form-group { margin-bottom: 1rem; }
+        label { font-weight: 600; display: block; margin-bottom: 0.3rem; }
+        input, textarea, select {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            border-radius: 1rem;
+            border: 1px solid #cbdde9;
+            background: white;
+        }
+        .ia-suggestion {
+            background: #EFF6FF;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-left: 4px solid #1E6F9F;
+        }
+        .flex-btns { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1rem; }
+        .message-feed { max-height: 250px; overflow-y: auto; background: #f9fcfd; border-radius: 1rem; padding: 0.8rem; }
+        .msg { background: white; border-radius: 1rem; padding: 0.5rem 1rem; margin-bottom: 0.5rem; border: 1px solid #e0ecf5; }
+        canvas { max-height: 200px; width: 100%; }
+        @media (max-width: 700px) {
+            .main-header { flex-direction: column; gap: 0.8rem; align-items: flex-start; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+        footer { text-align: center; margin-top: 2rem; color: #6b8a9e; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+<div id="loginScreen" class="login-overlay">
+    <div class="login-card">
+        <i class="fas fa-hands-helping" style="font-size: 3rem; color:#1E6F9F;"></i>
+        <h2 style="margin: 1rem 0;">SAITEA</h2>
+        <p>Acesso para professores, gestores ou familiares</p>
+        <input type="text" id="loginUser" placeholder="Usuário (ex: professor)" style="margin: 1rem 0;" value="professor">
+        <input type="password" id="loginPass" placeholder="Senha (qualquer)" value="123">
+        <button class="btn-primary" id="doLoginBtn" style="width:100%; margin-top: 1rem;">Entrar no Sistema</button>
+        <p style="margin-top: 1rem; font-size:0.8rem;">Demo: qualquer login/senha</p>
+    </div>
+</div>
+
+<div id="appMain" style="display: none;">
+    <div class="app-container">
+        <div class="main-header">
+            <div class="logo">
+                <h1>SAITEA</h1>
+                <p>Sistema de Apoio à Inclusão de Estudantes com TEA</p>
+            </div>
+            <div class="user-info">
+                <span id="userNameSpan"><i class="fas fa-user-check"></i> Professor(a)</span>
+                <button id="logoutBtn" class="btn-icon"><i class="fas fa-sign-out-alt"></i> Sair</button>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- left: student management -->
+            <div class="card">
+                <h3><i class="fas fa-users"></i> Estudantes cadastrados</h3>
+                <div id="studentListContainer" class="student-list" style="margin-top: 1rem;">
+                    <!-- dynamic -->
+                </div>
+                <button id="showAddStudentModalBtn" class="btn-primary" style="margin-top: 1rem; width:100%;"><i class="fas fa-plus"></i> Novo aluno</button>
+            </div>
+            <!-- right: PACI, Estratégias, IA, Comunicação -->
+            <div class="card" style="grid-column: span 2;">
+                <div id="selectedStudentInfo">
+                    <h3 id="selectedStudentNameTitle">Nenhum aluno selecionado</h3>
+                    <p id="selectedStudentDesc">Clique em um estudante da lista para gerenciar o PACI, estratégias e comunicação.</p>
+                </div>
+                <div id="studentDetailPanel" style="display: none;">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="paci">📘 Plano PACI</button>
+                        <button class="tab-btn" data-tab="estrategias">🎯 Estratégias Pedagógicas</button>
+                        <button class="tab-btn" data-tab="ia">🤖 IA Gemini Sugestões</button>
+                        <button class="tab-btn" data-tab="comunicacao">💬 Comunicação Integrada</button>
+                        <button class="tab-btn" data-tab="relatorios">📊 Relatórios de Evolução</button>
+                    </div>
+                    <div id="tabContent" style="margin-top: 1.5rem;"></div>
+                </div>
+            </div>
+        </div>
+        <footer>
+            <i class="fas fa-universal-access"></i> SAITEA • Inclusão real com apoio personalizado • Tecnologias: React.js, Node.js, PostgreSQL, Google Gemini
+        </footer>
+    </div>
+</div>
+
+<!-- Modal para adicionar aluno (simples) -->
+<div id="studentModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; z-index:1100;">
+    <div style="background:white; max-width:500px; width:90%; padding:2rem; border-radius:2rem;">
+        <h3>Cadastrar estudante</h3>
+        <div class="form-group"><label>Nome completo</label><input id="newStudentName" placeholder="Ex: Ana Clara"></div>
+        <div class="form-group"><label>Idade / Série</label><input id="newStudentGrade" placeholder="3º ano fundamental"></div>
+        <div class="form-group"><label>Características TEA (comunicação, interesses, desafios)</label><textarea id="newStudentProfile" rows="2">Interesses por música, dificuldade com transições</textarea></div>
+        <div class="flex-btns"><button id="confirmAddStudent" class="btn-primary">Salvar</button><button id="closeModalBtn" class="btn-outline">Cancelar</button></div>
+    </div>
+</div>
+
+<script>
+    // ---------- DATA MODEL ----------
+    let students = [];     // each: id, name, grade, profile, paci, strategies[], communications[], evolutionData[]
+    let currentUserId = null;
+    let currentSelectedStudentId = null;
+
+    // Helper localStorage
+    function loadData() {
+        const stored = localStorage.getItem('saitea_data');
+        if(stored) {
+            students = JSON.parse(stored);
+        } else {
+            // initial demo students
+            students = [
+                { id: "s1", name: "Laura Mendes", grade: "2º ano", profile: "Hipersensibilidade auditiva, interesses em desenho e animais. Dificuldade em interações sociais.",
+                  paci: "Objetivo: Desenvolver comunicação funcional com pranchas. Adaptações: uso de fones redutores, pausas sensoriais.",
+                  strategies: ["Rodas de conversa com apoio visual", "Atividades com desenhos sequenciais", "Intervalos programados"],
+                  communications: [{date:"2026-05-18", author:"Professora", msg:"Laura participou da atividade com fones, ficou mais calma."},{date:"2026-05-20", author:"Mãe", msg:"Em casa pediu para desenhar, ótimo progresso."}],
+                  evolution: [ {date:"2026-04-01", social:30, comunicacao:25}, {date:"2026-05-01", social:55, comunicacao:45} ]
+                },
+                { id: "s2", name: "Rafael Oliveira", grade: "5º ano", profile: "TEA nível 1 de suporte, rigidez cognitiva, alto interesse por tecnologia e jogos.",
+                  paci: "Flexibilização de atividades, uso de gamificação para engajar. Rotina visual diária.",
+                  strategies: ["Checklist de tarefas", "Recompensa com tempo livre em computador", "Histórias sociais para novidades"],
+                  communications: [{date:"2026-05-17", author:"Gestor", msg:"Reunião com família alinhada, Rafael terá apoio de monitor."}],
+                  evolution: [ {date:"2026-04-01", social:45, comunicacao:40}, {date:"2026-05-01", social:62, comunicacao:58} ]
+                }
+            ];
+            saveData();
+        }
+    }
+    function saveData() { localStorage.setItem('saitea_data', JSON.stringify(students)); }
+
+    // helper to add evolution for reports
+    function addEvolutionPoint(studentId, socialVal, commVal) {
+        const student = students.find(s => s.id === studentId);
+        if(student) {
+            if(!student.evolution) student.evolution = [];
+            student.evolution.push({ date: new Date().toISOString().slice(0,10), social: socialVal, comunicacao: commVal });
+            if(student.evolution.length > 8) student.evolution.shift();
+            saveData();
+            if(currentSelectedStudentId === studentId) renderCurrentTab(); // refresh
+        }
+    }
+
+    // ---------- RENDER STUDENT LIST ----------
+    function renderStudentList() {
+        const container = document.getElementById('studentListContainer');
+        if(!container) return;
+        container.innerHTML = '';
+        students.forEach(s => {
+            const div = document.createElement('div');
+            div.className = `student-item ${currentSelectedStudentId === s.id ? 'selected' : ''}`;
+            div.innerHTML = `<div><strong>${escapeHtml(s.name)}</strong><br><span style="font-size:0.75rem;">${s.grade || 'Sem série'}</span></div>
+                             <i class="fas fa-chevron-right"></i>`;
+            div.addEventListener('click', () => {
+                currentSelectedStudentId = s.id;
+                renderStudentList();
+                showStudentDetailPanel(s.id);
+            });
+            container.appendChild(div);
+        });
+    }
+
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+
+    function showStudentDetailPanel(studentId) {
+        const student = students.find(s => s.id === studentId);
+        if(!student) return;
+        document.getElementById('selectedStudentInfo').innerHTML = `<h3 id="selectedStudentNameTitle">📌 ${escapeHtml(student.name)}</h3><p>${escapeHtml(student.profile?.substring(0,120) || 'Perfil resumido')}</p>`;
+        document.getElementById('studentDetailPanel').style.display = 'block';
+        // set active tab to paci by default
+        setActiveTab('paci');
+        renderCurrentTab();
+    }
+
+    function setActiveTab(tabId) {
+        // UI tab buttons
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            if(btn.dataset.tab === tabId) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+        renderCurrentTab(tabId);
+    }
+
+    function renderCurrentTab(tabName = null) {
+        if(!currentSelectedStudentId) return;
+        const active = tabName || document.querySelector('.tab-btn.active')?.dataset.tab || 'paci';
+        const student = students.find(s => s.id === currentSelectedStudentId);
+        if(!student) return;
+        const container = document.getElementById('tabContent');
+        if(active === 'paci') {
+            container.innerHTML = `
+                <div><label><strong>Plano de Adaptação Curricular Individualizado (PACI)</strong></label>
+                <textarea id="paciText" rows="5" style="width:100%;">${escapeHtml(student.paci || '')}</textarea>
+                <div class="flex-btns"><button id="savePaciBtn" class="btn-primary">Salvar PACI</button>
+                <button id="gerarIaPaciSugestao" class="btn-outline"><i class="fab fa-google"></i> Gerar sugestão IA para PACI</button></div></div>
+                <div id="paciIaMsg" class="ia-suggestion" style="margin-top:1rem;"></div>
+            `;
+            document.getElementById('savePaciBtn')?.addEventListener('click', () => {
+                student.paci = document.getElementById('paciText').value;
+                saveData();
+                alert('PACI salvo com sucesso!');
+            });
+            document.getElementById('gerarIaPaciSugestao')?.addEventListener('click', () => {
+                const sugestao = gerarSugestaoGemini(student);
+                document.getElementById('paciIaMsg').innerHTML = `<i class="fab fa-google"></i> <strong>Gemini IA sugere:</strong><br>${sugestao}`;
+            });
+        }
+        else if(active === 'estrategias') {
+            let estrategiasHtml = (student.strategies || []).map((e,idx) => `<div class="msg">${escapeHtml(e)} <button class="btn-icon" style="float:right;" data-idx="${idx}" onclick="removerEstrategia('${student.id}',${idx})"><i class="fas fa-trash-alt"></i></button></div>`).join('');
+            if(estrategiasHtml === '') estrategiasHtml = '<p>Nenhuma estratégia cadastrada.</p>';
+            container.innerHTML = `
+                <label><strong>Estratégias pedagógicas personalizadas</strong></label>
+                <div id="listaEstrategias">${estrategiasHtml}</div>
+                <div class="form-group"><textarea id="newEstrategia" rows="2" placeholder="Ex: Uso de pranchas de comunicação, rotina visual..."></textarea></div>
+                <button id="addEstrategiaBtn" class="btn-primary">Adicionar estratégia</button>
+                <button id="iaSugerirEstrategiaBtn" class="btn-outline"><i class="fab fa-google"></i> Sugestão IA (Gemini)</button>
+                <div id="iaEstrategiaMsg" class="ia-suggestion"></div>
+            `;
+            document.getElementById('addEstrategiaBtn')?.addEventListener('click', () => {
+                const nova = document.getElementById('newEstrategia').value.trim();
+                if(nova) {
+                    if(!student.strategies) student.strategies = [];
+                    student.strategies.push(nova);
+                    saveData();
+                    renderCurrentTab('estrategias');
+                }
+            });
+            document.getElementById('iaSugerirEstrategiaBtn')?.addEventListener('click', () => {
+                const sugest = gerarEstrategiaIA(student);
+                document.getElementById('iaEstrategiaMsg').innerHTML = `<i class="fab fa-google"></i> Recomendação IA:<br> ${sugest}`;
+            });
+        }
+        else if(active === 'ia') {
+            container.innerHTML = `
+                <div class="ia-suggestion"><i class="fab fa-google" style="font-size:1.6rem;"></i> <strong>Assistente Google Gemini</strong><br> Baseado no perfil do estudante, gere recomendações personalizadas de adaptação, rotina e suportes.</div>
+                <div class="form-group"><label>Pergunta para a IA (ou clique em sugestão automática)</label><input id="iaPrompt" placeholder="Ex: como adaptar atividades matemáticas?"></div>
+                <div class="flex-btns"><button id="consultarIaBtn" class="btn-primary">Consultar Gemini (simulação)</button><button id="sugestaoAutomaticaIa" class="btn-outline">Analisar perfil automaticamente</button></div>
+                <div id="iaResposta" class="ia-suggestion"></div>
+            `;
+            document.getElementById('consultarIaBtn')?.addEventListener('click', () => {
+                const prompt = document.getElementById('iaPrompt').value;
+                const resposta = simularGemini(student, prompt || `Sugestões gerais para ${student.name}`);
+                document.getElementById('iaResposta').innerHTML = `<strong>✨ Gemini diz:</strong><br>${resposta}`;
+            });
+            document.getElementById('sugestaoAutomaticaIa')?.addEventListener('click', () => {
+                const auto = gerarSugestaoGemini(student);
+                document.getElementById('iaResposta').innerHTML = `<strong>📌 Análise do perfil (IA):</strong><br>${auto}`;
+            });
+        }
+        else if(active === 'comunicacao') {
+            let msgsHtml = (student.communications || []).map(m => `<div class="msg"><strong>${escapeHtml(m.author)}</strong> • ${m.date}<br>${escapeHtml(m.msg)}</div>`).join('');
+            container.innerHTML = `
+                <h4><i class="fas fa-comments"></i> Comunicação Escola-Família</h4>
+                <div class="message-feed" id="comFeed">${msgsHtml || '<p>Nenhuma mensagem ainda. Inicie a comunicação!</p>'}</div>
+                <div class="form-group"><textarea id="newMsg" rows="2" placeholder="Escreva uma mensagem para os familiares/professores..."></textarea></div>
+                <button id="sendMsgBtn" class="btn-primary">Enviar mensagem</button>
+                <button id="simularFamiliarMsg" class="btn-outline">Simular resposta da família</button>
+            `;
+            document.getElementById('sendMsgBtn')?.addEventListener('click', () => {
+                const msgText = document.getElementById('newMsg').value.trim();
+                if(msgText) {
+                    if(!student.communications) student.communications = [];
+                    student.communications.push({ date: new Date().toLocaleString(), author: "Professor(a)", msg: msgText });
+                    saveData();
+                    renderCurrentTab('comunicacao');
+                }
+            });
+            document.getElementById('simularFamiliarMsg')?.addEventListener('click', () => {
+                const familiaRespostas = ["Obrigado pela atenção! Em casa estamos praticando rotina.", "Notamos progresso na comunicação!", "Podemos agendar uma reunião?"];
+                const rand = familiaRespostas[Math.floor(Math.random()*familiaRespostas.length)];
+                if(!student.communications) student.communications = [];
+                student.communications.push({ date: new Date().toLocaleString(), author: "Familiar", msg: rand });
+                saveData();
+                renderCurrentTab('comunicacao');
+            });
+        }
+        else if(active === 'relatorios') {
+            container.innerHTML = `
+                <h4>Relatório de evolução (social e comunicação)</h4>
+                <canvas id="evolutionChart" width="400" height="200"></canvas>
+                <div class="flex-btns"><button id="addEvolucaoBtn" class="btn-primary">Registrar nova evolução</button>
+                <button id="gerarRelatorioIA" class="btn-outline">Gerar análise IA do progresso</button></div>
+                <div id="analiseIaRelatorio" class="ia-suggestion"></div>
+            `;
+            setTimeout(() => { renderEvolutionChart(student); }, 100);
+            document.getElementById('addEvolucaoBtn')?.addEventListener('click', () => {
+                let socialVal = prompt("Pontuação de interação social (0-100):", "50");
+                let commVal = prompt("Pontuação de comunicação (0-100):", "55");
+                if(socialVal !== null && commVal !== null) {
+                    addEvolutionPoint(student.id, parseInt(socialVal), parseInt(commVal));
+                    renderCurrentTab('relatorios');
+                }
+            });
+            document.getElementById('gerarRelatorioIA')?.addEventListener('click', () => {
+                let analise = `Com base nos últimos dados, ${student.name} apresenta evolução consistente nas habilidades sociais. Recomenda-se continuar com estratégias lúdicas e rotina visual. Sugestão Gemini: intensificar comunicação aumentativa.`;
+                document.getElementById('analiseIaRelatorio').innerHTML = `<i class="fab fa-google"></i> <strong>IA (Gemini) - Parecer pedagógico:</strong><br>${analise}`;
+            });
+        }
+    }
+
+    function renderEvolutionChart(student) {
+        const ctx = document.getElementById('evolutionChart')?.getContext('2d');
+        if(!ctx) return;
+        if(window.chartInstance) window.chartInstance.destroy();
+        const evo = student.evolution || [];
+        const labels = evo.map(e => e.date.substring(5));
+        const socialData = evo.map(e => e.social);
+        const commData = evo.map(e => e.comunicacao);
+        window.chartInstance = new Chart(ctx, {
+            type: 'line', data: { labels: labels, datasets: [{label:'Interação social', data:socialData, borderColor:'#1E6F9F', tension:0.2},{label:'Comunicação', data:commData, borderColor:'#F4B942', tension:0.2}] },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+    }
+
+    // Funções de simulação IA (Gemini)
+    function gerarSugestaoGemini(student) {
+        const perfil = student.profile || "nenhum detalhe";
+        return `🔍 Análise do perfil: ${perfil.substring(0,150)}. Recomendações: incluir rotina visual diária, pausas sensoriais programadas, e utilizar interesses específicos (ex: ${student.name}) para engajar atividades. Adaptar avaliações com flexibilidade.`;
+    }
+    function gerarEstrategiaIA(student) {
+        return `💡 Estratégia sugerida pelo Gemini para ${student.name}: criar um sistema de "primeiro/depois" (first/then) para tarefas, oferecer escolhas controladas, e usar recursos de tecnologia assistiva (comunicação alternativa).`;
+    }
+    function simularGemini(student, pergunta) {
+        return `🧠 Simulação Google Gemini: com base no perfil TEA, sugiro para "${pergunta}": utilizar modelagem de vídeo, reforço positivo, quebra de atividades em etapas pequenas e considerar interesses de ${student.name}.`;
+    }
+
+    window.removerEstrategia = (studentId, idx) => {
+        const student = students.find(s => s.id === studentId);
+        if(student && student.strategies) {
+            student.strategies.splice(idx,1);
+            saveData();
+            renderCurrentTab('estrategias');
+        }
+    };
+
+    // student modal
+    const modal = document.getElementById('studentModal');
+    document.getElementById('showAddStudentModalBtn')?.addEventListener('click', () => { modal.style.display = 'flex'; });
+    document.getElementById('closeModalBtn')?.addEventListener('click', () => { modal.style.display = 'none'; });
+    document.getElementById('confirmAddStudent')?.addEventListener('click', () => {
+        const name = document.getElementById('newStudentName').value.trim();
+        if(!name) { alert("Nome obrigatório"); return; }
+        const newId = Date.now().toString();
+        const newStudent = {
+            id: newId, name: name, grade: document.getElementById('newStudentGrade').value,
+            profile: document.getElementById('newStudentProfile').value,
+            paci: "", strategies: [], communications: [], evolution: [{date:new Date().toISOString().slice(0,10), social:30, comunicacao:30}]
+        };
+        students.push(newStudent);
+        saveData();
+        modal.style.display = 'none';
+        renderStudentList();
+        currentSelectedStudentId = newId;
+        renderStudentList();
+        showStudentDetailPanel(newId);
+        document.getElementById('newStudentName').value = '';
+        document.getElementById('newStudentGrade').value = '';
+    });
+
+    // login
+    document.getElementById('doLoginBtn')?.addEventListener('click', () => {
+        const user = document.getElementById('loginUser').value;
+        if(user) {
+            currentUserId = user;
+            document.getElementById('userNameSpan').innerHTML = `<i class="fas fa-user-check"></i> ${escapeHtml(user)}`;
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('appMain').style.display = 'block';
+            loadData();
+            renderStudentList();
+            if(students.length > 0 && !currentSelectedStudentId) { currentSelectedStudentId = students[0].id; showStudentDetailPanel(currentSelectedStudentId); renderStudentList(); }
+        }
+    });
+    document.getElementById('logoutBtn')?.addEventListener('click', () => {
+        document.getElementById('loginScreen').style.display = 'flex';
+        document.getElementById('appMain').style.display = 'none';
+        currentSelectedStudentId = null;
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderCurrentTab(btn.dataset.tab);
+        });
+    });
+    // initial load
+    window.addEventListener('load', () => {
+        if(localStorage.getItem('saitea_data') === null) loadData();
+    });
+</script>
+</body>
+</html>
